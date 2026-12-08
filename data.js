@@ -30,7 +30,7 @@ const AREAS = {
       { id: 'e-re', fonte: 'teams',   titulo: 'Reunião de obra · Contrato 052', meta: 'hoje, 10h · pauta pronta', ans: 'e2' },
       { id: 'e-co', fonte: 'project', titulo: 'Aço CA-50 da Frente 2', meta: 'pedir até 11/12 para não parar a frente', ans: 'e3' },
     ],
-    perguntas: ['e6', 'e9', 'e4', 'e5'],
+    perguntas: ['e10', 'e6', 'e9', 'e4'],
   },
   lic: {
     nome: 'Licitação', icon: 'doc', pessoa: 'Helena',
@@ -40,7 +40,7 @@ const AREAS = {
       { id: 'l-es', fonte: 'outlook',  titulo: 'Órgão respondeu o esclarecimento', meta: 'Edital 0147 · prazo de proposta mantido', ans: 'l2' },
       { id: 'l-re', fonte: 'teams',    titulo: 'Decisão de participar · Edital 0152', meta: 'hoje, 14h · resumo pronto', ans: 'l3' },
     ],
-    perguntas: ['l6', 'l7', 'l1', 'l4'],
+    perguntas: ['l8', 'l6', 'l7', 'l4'],
   },
   cc: {
     nome: 'Custo e controle', icon: 'gauge', pessoa: 'Patrícia',
@@ -50,7 +50,7 @@ const AREAS = {
       { id: 'c-me', fonte: 'erp',     titulo: 'Medição 06 · Contrato 052', meta: 'conferir até 12/12', ans: 'c3' },
       { id: 'c-fe', fonte: 'teams',   titulo: 'Fechamento do mês', meta: 'hoje, 16h · tabela pronta', ans: 'c3' },
     ],
-    perguntas: ['c5', 'c6', 'c1', 'c3'],
+    perguntas: ['c7', 'c5', 'c6', 'c1'],
   },
   fin: {
     nome: 'Financeiro', icon: 'coin', pessoa: 'Carlos',
@@ -60,7 +60,7 @@ const AREAS = {
       { id: 'f-cx', fonte: 'teams',   titulo: 'Comitê de caixa', meta: 'amanhã, 9h · previsão pronta', ans: 'f1' },
       { id: 'f-me', fonte: 'erp',     titulo: '3 medições aprovadas sem nota', meta: 'R$ 1,9 mi parados', ans: 'f2' },
     ],
-    perguntas: ['f5', 'f6', 'f1', 'f2'],
+    perguntas: ['f7', 'f5', 'f6', 'f1'],
   },
 };
 
@@ -225,7 +225,7 @@ const RESPOSTAS = {
 
   /* ---------- Custo e controle ---------- */
   c1: {
-    q: 'Qual obra passou do orçado?',
+    q: 'Como está o orçado contra o realizado de cada obra?',
     trail: ['erp', 'excel', 'project'],
     txt: 'Comparei o orçado com o realizado das cinco obras. O <b>Contrato 052</b> está 11% acima, puxado pelo retrabalho da drenagem e pelo CBUQ. As outras estão dentro.',
     chart: { tipo: 'orcado', itens: [['C041', 14.2, 13.6], ['C052', 9.8, 10.9], ['C033', 7.1, 6.8], ['C045', 5.4, 5.5], ['C058', 12.6, 12.1]] },
@@ -274,7 +274,7 @@ const RESPOSTAS = {
 
   /* ---------- Financeiro ---------- */
   f1: {
-    q: 'Quanto entra e sai esta semana?',
+    q: 'O que temos a pagar e a receber esta semana?',
     trail: ['erp', 'excel'],
     txt: 'A semana fecha com saldo de <b>+R$ 2,3 mi</b>. Quinta é o dia apertado: saem R$ 2,9 mi e entram só R$ 0,4 mi.',
     chart: { tipo: 'caixa', itens: [['seg', 3.1, 1.2], ['ter', 0.8, 2.6], ['qua', 2.4, 1.1], ['qui', 0.4, 2.9], ['sex', 4.2, 0.8]] },
@@ -325,6 +325,49 @@ const RESPOSTAS = {
     trail: ['erp', 'excel'],
     txt: 'Quinta saem R$ 2,9 mi e entram R$ 0,4 mi. Posso seguir por dois caminhos:',
     opcoes: [['Cobrar as medições sem nota', 'f2'], ['Ver o que dá para adiar', 'f4']],
+  },
+  /* ---------- pedidos da Conata (slide "Quatro áreas") ---------- */
+  e10: {
+    pedido: true,
+    q: 'Quais são os prazos dos contratos esta semana?',
+    trail: ['erp', 'project', 'outlook'],
+    txt: 'Esta semana há <b>quatro prazos</b> nos contratos: duas devolutivas ao órgão, uma compra de material e um contrato perto do fim da vigência. O mais apertado é o <b class="hl">Ofício 018, quinta</b>.',
+    lista: [
+      ['mail', 'C041 · devolutiva do Ofício 018', 'até quinta, 10/12 · rascunho pronto'],
+      ['cart', 'C041 · compra do aço da Frente 2', 'pedir até 11/12'],
+      ['mail', 'C052 · devolutiva da Medição 06', 'até 12/12'],
+      ['alert', 'C027 · vigência do contrato', 'vence 19/01 · aditivo não pedido'],
+    ],
+    acao: 'Receber isto toda segunda',
+  },
+  l8: {
+    pedido: true,
+    q: 'O que o edital exige, e o que a Conata já tem?',
+    trail: ['sharepoint', 'servidor', 'erp'],
+    txt: 'Li as 212 páginas do Edital 0152 e separei as <b>12 exigências</b>, cada uma com a página. A Conata já tem <b>11</b>. Falta só a usina de asfalto a até 50 km.',
+    chart: { tipo: 'checklist', itens: [
+      ['Atestado de pavimentação ≥ 20 mil m² · p. 34', 'temos: C033 e C058', true],
+      ['Engenheiro com CAT de drenagem · p. 36', 'temos: 3 profissionais', true],
+      ['Capital social ≥ 10% do valor · p. 41', 'temos: balanço 2025', true],
+      ['Usina de asfalto a até 50 km · p. 58', 'falta', false],
+    ] },
+    acao: 'Ver as 12 exigências',
+  },
+  c7: {
+    pedido: true,
+    q: 'Algum custo passou do limite?',
+    trail: ['erp', 'excel'],
+    txt: 'Sim, <b>três custos</b> passaram do limite de 5% sobre o orçado, todos no Contrato 052 ou no 041. O CBUQ do 052 é o maior.',
+    chart: { tipo: 'limite', limite: 5, itens: [['CBUQ · C052', 12.6], ['Drenagem · C052', 9.4], ['Locação · C041', 6.8], ['Aço · C033', 2.1]] },
+    acao: 'Avisar sempre que passar de 5%',
+  },
+  f7: {
+    pedido: true,
+    q: 'Como está o Contrato 041: medições e notas?',
+    trail: ['erp', 'sharepoint', 'outlook'],
+    txt: 'O Contrato 041 tem <b>62% medido</b>. Das oito medições, sete já viraram nota. A Medição 08, de R$ 610 mil, foi aprovada em 01/12 e <b>ainda não tem nota</b>.',
+    chart: { tipo: 'tiles', itens: [['Valor do contrato', 'R$ 48,2 mi'], ['Medido', 'R$ 29,9 mi', '62%'], ['Notas emitidas', 'R$ 29,3 mi', '7 de 8'], ['A faturar', 'R$ 610 mil', 'Medição 08', true]] },
+    acao: 'Pedir a nota da Medição 08',
   },
 };
 

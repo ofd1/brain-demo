@@ -83,8 +83,9 @@ async function typeInput(inp, text) {
 }
 
 /* ================= navegação ================= */
-const VIEWS = ['chat', 'tarefas', 'brain', 'painel'];
+const VIEWS = ['chat', 'tarefas', 'painel'];
 function show(view, area) {
+  if (view === 'brain' || view === 'cerebro') { view = 'painel'; st.ptab = 'cerebro'; }
   if (!VIEWS.includes(view)) view = 'chat';
   if (area && AREAS[area] && area !== st.area) setArea(area);
   st.view = view;
@@ -93,8 +94,7 @@ function show(view, area) {
   markAreas();
   const h = view === 'chat' ? '#chat/' + st.area : '#' + view;
   if (!SELFTEST && location.hash !== h) history.replaceState(null, '', h);
-  view === 'brain' ? brainStart() : brainStop();
-  if (view === 'painel') { renderPainel(); setPTab(st.ptab); }
+  if (view === 'painel') { renderPainel(); setPTab(st.ptab); } else brainStop();
   if (view === 'tarefas') renderTasks();
   closePop();
 }
@@ -129,7 +129,7 @@ function renderToday() {
   $$('#today .trow').forEach(b => b.onclick = () => ask(st.area, b.dataset.ans, null, b.dataset.id));
 }
 function renderChips() {
-  $('#chips').innerHTML = AREAS[st.area].perguntas.map(id => `<button type="button" class="chip" data-q="${id}">${RESPOSTAS[id].q}</button>`).join('');
+  $('#chips').innerHTML = AREAS[st.area].perguntas.map(id => `<button type="button" class="chip${RESPOSTAS[id].pedido ? ' ped' : ''}" data-q="${id}">${RESPOSTAS[id].pedido ? '<em>Pedido da Conata</em>' : ''}${RESPOSTAS[id].q}</button>`).join('');
   $$('#chips .chip').forEach(b => b.onclick = () => ask(st.area, b.dataset.q));
 }
 const thread = a => $(`#threads>div[data-a="${a}"]`);
@@ -304,6 +304,18 @@ function chart(c) {
     case 'certidoes':
       d.innerHTML = `<div class="certs">${c.itens.map(([n, dt, s]) => `<div class="cert${s === 'vence' ? ' v' : ''}"><b>${n}</b>${s === 'vence' ? 'vence ' : 'válida até '}${dt}</div>`).join('')}</div>`;
       break;
+    case 'limite': {
+      const mx = Math.max(...c.itens.map(i => i[1]), c.limite * 2);
+      d.innerHTML = leg([['var(--warn)', 'Acima do limite'], ['var(--navy)', `Limite ${c.limite}%`]]) + c.itens.map(([n, v]) => {
+        const w = v > c.limite;
+        return `<div class="hb"><span>${n}</span><div class="tr"><div class="fl${w ? ' w' : ''}" data-w="${v / mx * 100}"></div><div class="mk" style="left:${c.limite / mx * 100}%"></div></div><span class="v${w ? ' w' : ''}">+${dec(v)}%</span></div>`;
+      }).join('');
+      break;
+    }
+    case 'tiles':
+      d.classList.add('tiles');
+      d.innerHTML = c.itens.map(([l, v, sub, w]) => `<div class="tile${w ? ' w' : ''}"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`).join('');
+      break;
     case 'checklist':
       d.innerHTML = c.itens.map(([n, src, ok]) => `<div class="ck2"><span class="s${ok ? '' : ' n'}">${icon(ok ? 'check' : 'x')}</span><div>${n}</div><span>${src}</span></div>`).join('');
       break;
@@ -332,6 +344,7 @@ function setPTab(t) {
   st.ptab = t;
   $$('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   $$('#v-painel .ptab').forEach(x => x.classList.toggle('on', x.id === 'pt-' + t));
+  t === 'cerebro' && st.view === 'painel' ? brainStart() : brainStop();
 }
 
 /* ================= tarefas e aprovação ================= */
@@ -444,7 +457,7 @@ function brainBuild() {
   if (BR.built && BR.mode === mode) return; BR.built = true; BR.mode = mode;
   const svg = $('#brainSvg'), r = rng(11), cks = Object.keys(CONTRATOS);
   const R = mode === 'm' ? 265 : 255, RX = mode === 'm' ? .68 : 1.45;
-  svg.setAttribute('viewBox', mode === 'm' ? '-300 -390 600 780' : '-560 -360 1120 720');
+  svg.setAttribute('viewBox', mode === 'm' ? '-300 -390 600 780' : '-640 -380 1280 760');
   const hubs = HUBS.map((k, i) => { const a = -Math.PI / 2 + i * Math.PI / 3; return { k, a, x: Math.cos(a) * R * RX, y: Math.sin(a) * R }; });
   const docs = [];
   hubs.forEach((h, hi) => {
@@ -672,17 +685,17 @@ async function clarifyThenPick(area, ask1, optIdx) {
 const STEPS = [
   async () => { resetThread('eng'); show('chat', 'eng'); setArea('eng'); },
   async () => { resetThread('eng'); setArea('eng'); show('chat', 'eng'); await ask('eng', 'e1', null, 'e-of'); },
-  async () => { show('chat', 'eng'); await ask('eng', 'e6'); },
+  async () => { show('chat', 'eng'); await ask('eng', 'e10'); },
   async () => { resetThread('cc'); show('chat', 'cc'); await ask('cc', 'c6'); },
   async () => { await clarifyThenPick('cc', 'c6', 1); },
-  async () => { resetThread('lic'); show('chat', 'lic'); await ask('lic', 'l6'); },
+  async () => { resetThread('lic'); show('chat', 'lic'); await ask('lic', 'l8'); },
   async () => { resetTasks(); openTask('t1'); },
   async () => { if (!task('t1') || task('t1').status !== 'pend') { resetTasks(); } openTask('t1'); await wait(300); await approveTask('t1'); },
-  async () => { show('brain'); BR.lockC = 'C052'; focusContract('C052'); },
-  async () => { BR.lockC = null; clearFocus(true); resetCtl(); st.ptab = 'uso'; show('painel'); await wait(500); await animTeto('eng', 1400); },
-  async () => { show('painel'); setAreaModel('eng', 'max'); },
-  async () => { show('painel'); setModel('eco'); },
-  async () => { st.skills = SKILLS.map(s => ({ ...s })); renderSkills(); show('painel'); setPTab('regras'); await wait(400); await createSkill(NOVA_SKILL_EX, true); },
+  async () => { resetCtl(); st.ptab = 'uso'; show('painel'); await wait(500); await animTeto('eng', 1400); },
+  async () => { st.ptab = 'uso'; show('painel'); setAreaModel('eng', 'max'); },
+  async () => { st.ptab = 'uso'; show('painel'); setModel('eco'); },
+  async () => { st.skills = SKILLS.map(s => ({ ...s })); renderSkills(); st.ptab = 'regras'; show('painel'); await wait(400); await createSkill(NOVA_SKILL_EX, true); },
+  async () => { st.ptab = 'cerebro'; show('painel'); BR.lockC = 'C052'; focusContract('C052'); },
 ];
 let chain = Promise.resolve();
 const clampStep = i => Math.max(0, Math.min(STEPS.length - 1, i));
@@ -725,14 +738,14 @@ function init() {
   $$('#pTabs button').forEach(b => b.onclick = () => setPTab(b.dataset.t));
   setArea('eng');
   addEventListener('hashchange', route);
-  addEventListener('resize', () => { if (st.view === 'brain' && BR.mode !== (narrow() ? 'm' : 'd')) { brainStop(); brainStart(); } });
+  addEventListener('resize', () => { if (st.view === 'painel' && st.ptab === 'cerebro' && BR.mode !== (narrow() ? 'm' : 'd')) { brainStop(); brainStart(); } });
   if (SHOT) shot(+location.hash.split('/')[1]); else if (SELFTEST) selftest(); else route();
 }
 
 /* ================= captura (#shot/N): estado final do passo N do roteiro ================= */
 async function shot(n) {
   for (let i = 0; i <= n; i++) await stepTo(i);
-  if (st.view === 'brain') { for (let i = 0; i < 3; i++) brainPulse(); }
+  if (st.view === 'painel' && st.ptab === 'cerebro') { for (let i = 0; i < 3; i++) brainPulse(); }
   if (n === 99) { show('chat', 'eng'); openPop(); }
   document.body.dataset.shot = 'ok';
 }
@@ -769,7 +782,11 @@ async function selftest() {
     show('chat', 'eng'); resetThread('eng'); await ask('eng', 'e1'); $('#threads [data-a="eng"] .btn.pri').click();
     ok(st.view === 'tarefas' && st.tsel === 't1', 'botão do chat não abriu a tarefa');
     resetTasks();
-    show('brain'); ok($$('#brainSvg .hub').length === 6, 'brain sem 6 fontes'); focusContract('C052'); ok($$('#brainSvg .x.on').length > 0, 'foco de contrato sem ligações'); clearFocus(true);
+    for (const a of Object.keys(AREAS)) { setArea(a); ok($$('#chips .chip.ped').length === 1, 'área sem pergunta do slide: ' + a); }
+    show('brain'); ok(st.view === 'painel' && st.ptab === 'cerebro' && $('#pt-cerebro').classList.contains('on'), 'rota antiga do brain não abriu a aba Cérebro');
+    ok(!$('#nav [data-v="brain"]') && !$('#tabbar [data-v="brain"]'), 'Brain ainda está no menu');
+    ok($$('#brainSvg .hub').length === 6, 'brain sem 6 fontes'); focusContract('C052'); ok($$('#brainSvg .x.on').length > 0, 'foco de contrato sem ligações'); clearFocus(true);
+    setPTab('uso'); ok(!BR.timer, 'cérebro continua animando fora da aba');
     show('painel'); for (const a in st.ateto) st.ateto[a] = PAINEL.tetoMin; setModel('max');
     ok(!bad($('#v-painel').textContent), 'painel com NaN'); ok($('#gStatus').classList.contains('w'), 'teto mínimo sem alerta');
     ok($$('#aRows .arow2.over').length === 4, 'áreas acima do teto não marcadas');

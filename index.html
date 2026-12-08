@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#081734">
 <title>IA da Conata</title>
 <link rel="icon" href="assets/csym.png">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -17,7 +17,6 @@
       <button type="button" class="it" data-v="chat"><span class="ic" data-i="chat"></span><span>Chat</span><span class="chev" data-i="chevd"></span></button>
       <div id="areas" class="sub open"></div>
       <button type="button" class="it" data-v="tarefas"><span class="ic" data-i="tasks"></span><span>Tarefas</span><span class="badge" id="tkBadge"></span></button>
-      <button type="button" class="it" data-v="brain"><span class="ic" data-i="graph"></span><span>Brain</span></button>
       <button type="button" class="it" data-v="painel"><span class="ic" data-i="chart"></span><span>Painel</span></button>
     </nav>
     <div class="sfoot">
@@ -59,21 +58,10 @@
       </div>
     </section>
 
-    <section class="view dark" id="v-brain">
-      <div class="bstats">
-        <div><b id="bDocs">18.440</b><span>documentos</span></div>
-        <div><b>6</b><span>fontes</span></div>
-        <div><b class="live"><i></i>agora</b><span>última leitura</span></div>
-      </div>
-      <svg id="brainSvg" class="bsvg" viewBox="-560 -360 1120 720" preserveAspectRatio="xMidYMid meet"></svg>
-      <div class="bfeed" id="bFeed"></div>
-      <div class="blegend" id="bLegend"></div>
-    </section>
-
     <section class="view" id="v-painel">
       <div class="page">
         <header class="phead ph2"><div><h1>Painel da diretoria</h1><p>Dezembro de 2026 · dia 8</p></div>
-          <div class="ptabs" id="pTabs"><button type="button" data-t="uso" class="on">Uso e custo</button><button type="button" data-t="regras">Regras</button></div></header>
+          <div class="ptabs" id="pTabs"><button type="button" data-t="uso" class="on">Uso e custo</button><button type="button" data-t="regras">Regras</button><button type="button" data-t="cerebro">Cérebro</button></div></header>
         <div class="ptab on" id="pt-uso">
         <div class="kgrid">
           <div class="card k" id="kHoras"></div>
@@ -110,6 +98,19 @@
           <div id="skBuild" class="skbuild"></div>
           <div class="sklist" id="skList"></div>
         </div>
+        <div class="ptab" id="pt-cerebro">
+          <p class="plead">Tudo o que a IA leu, organizado por fonte e ligado pelo contrato. Passe o mouse numa fonte ou num contrato.</p>
+          <div class="bcard">
+      <div class="bstats">
+        <div><b id="bDocs">18.440</b><span>documentos</span></div>
+        <div><b>6</b><span>fontes</span></div>
+        <div><b class="live"><i></i>agora</b><span>última leitura</span></div>
+      </div>
+      <svg id="brainSvg" class="bsvg" viewBox="-560 -360 1120 720" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="bfeed" id="bFeed"></div>
+      <div class="blegend" id="bLegend"></div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -117,7 +118,6 @@
   <nav id="tabbar">
     <button type="button" data-v="chat"><span data-i="chat"></span>Chat</button>
     <button type="button" data-v="tarefas"><span data-i="tasks"></span>Tarefas</button>
-    <button type="button" data-v="brain"><span data-i="graph"></span>Brain</button>
     <button type="button" data-v="painel"><span data-i="chart"></span>Painel</button>
     <button type="button" class="tgear"><span data-i="gear"></span>Ajustes</button>
   </nav>
@@ -125,7 +125,7 @@
   <div id="pop" class="pop" hidden></div>
   <div id="scrim" class="scrim" hidden></div>
 </div>
-<script src="data.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
