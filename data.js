@@ -70,6 +70,7 @@ const AREAS = {
 const RESPOSTAS = {
   /* ---------- Engenharia ---------- */
   e1: {
+    tarefa: 't1',
     q: 'Prepare a resposta ao Ofício 018',
     trail: ['outlook', 'servidor', 'teams', 'project'],
     txt: 'O órgão pede a justificativa do atraso da Frente 3, e o prazo vence <b class="hl">quinta, 10/12</b>. Juntei o que sustenta a resposta: a área só foi liberada em 18/04 e o diário de obra registra seis dias de chuva. O rascunho está pronto abaixo.',
@@ -134,6 +135,7 @@ const RESPOSTAS = {
     opcoes: [['Responder ao fiscal com o prazo', 'e7'], ['Ver onde a medição está parada', 'e8']],
   },
   e7: {
+    tarefa: 't2',
     q: 'Responder ao fiscal com o prazo',
     trail: ['outlook', 'erp'],
     txt: 'Preparei a resposta confirmando a entrega até 12/12. Citei que a conferência do custo e controle já está em andamento.',
@@ -248,6 +250,7 @@ const RESPOSTAS = {
     acao: 'Exportar tabela para Excel',
   },
   c4: {
+    tarefa: 't4',
     q: 'Negociar com o fornecedor',
     trail: ['sharepoint', 'outlook', 'erp'],
     txt: 'O contrato com o fornecedor só prevê reajuste pelo índice anual, e o último foi em agosto. Rascunhei uma resposta pedindo a <b>manutenção do preço até agosto de 2027</b>.',
@@ -363,7 +366,7 @@ const INBOX = {
   ],
 };
 
-/* Skills (rotinas criadas pelos gerentes) */
+/* Regras (rotinas criadas pelos gerentes; ficam no Painel) */
 const SKILLS = [
   { nome: 'Resposta a ofício', area: 'eng', origem: 'outlook', gat: 'Chega ofício do órgão', saida: 'rascunho com histórico', on: true },
   { nome: 'Pauta da reunião de obra', area: 'eng', origem: 'teams', gat: 'Reunião marcada', saida: 'pauta 1h antes', on: true },
@@ -404,3 +407,37 @@ const PAINEL = {
 
 /* Brain: documentos fictícios por fonte e contrato */
 const BRAIN = { docs: 18440 };
+
+/* Tarefas: e-mails que pedem resposta, com sugestão da IA e fluxo de aprovação.
+   fluxo: [nome, papel]; passo: quantos já aprovaram; status: pend | done | desc */
+const TAREFAS = [
+  { id: 't1', area: 'eng', de: 'Órgão contratante', titulo: 'Ofício 018 · atraso da Frente 3', quando: '07/12', prazo: 'responder até 10/12', urg: true,
+    trecho: 'Solicitamos justificativa formal para o atraso da Frente 3 e a apresentação de novo prazo.',
+    fontes: ['outlook', 'servidor', 'teams', 'project'], draft: RESPOSTAS.e1.draft,
+    fluxo: [['Rafael', 'engenheiro'], ['Marina', 'gerente do contrato']] },
+  { id: 't3', area: 'lic', de: 'Departamento de Estradas', titulo: 'Convocação · Edital 0139', quando: '08/12', prazo: 'responder até 11/12', urg: true,
+    trecho: 'Convocamos a empresa a apresentar os documentos de habilitação até 11/12.',
+    fontes: ['outlook', 'servidor', 'sharepoint'],
+    draft: 'Prezados, encaminhamos em anexo os documentos de habilitação solicitados na convocação do Edital 0139: certidões atualizadas, atestados de capacidade técnica e balanço de 2025. Permanecemos à disposição.',
+    fluxo: [['Helena', 'licitação'], ['Diretoria', 'aprovação final']] },
+  { id: 't5', area: 'fin', de: 'Locadora de máquinas', titulo: 'Cobrança · fatura 8812', quando: '08/12', prazo: 'responder hoje', urg: true,
+    trecho: 'Identificamos a fatura 8812 em aberto, com vencimento em 05/12.',
+    fontes: ['outlook', 'erp'],
+    draft: 'Prezados, a fatura 8812 foi programada para pagamento em 10/12, junto com a medição aprovada do Contrato 041. Pedimos desconsiderar a cobrança até essa data.',
+    fluxo: [['Carlos', 'financeiro']] },
+  { id: 't2', area: 'eng', de: 'Fiscal do Contrato 052', titulo: 'Medição 06 · Contrato 052', quando: '04/12', prazo: 'responder até 12/12',
+    trecho: 'Solicito o envio da Medição 06 até 12/12.',
+    fontes: ['outlook', 'erp'], draft: RESPOSTAS.e7.draft,
+    fluxo: [['Rafael', 'engenheiro']] },
+  { id: 't4', area: 'cc', de: 'Fornecedor de CBUQ', titulo: 'Reajuste de 8% no CBUQ', quando: '08/12', prazo: 'sem prazo',
+    trecho: 'Comunicamos reajuste de 8% nos preços de CBUQ a partir de 01/01/2027.',
+    fontes: ['outlook', 'sharepoint', 'erp'], draft: RESPOSTAS.c4.draft,
+    fluxo: [['Patrícia', 'custo e controle'], ['Diretoria', 'aprovação final']] },
+  { id: 't6', area: 'fin', de: 'Secretaria de Fazenda', titulo: 'NF 4471 reemitida', quando: '07/12', status: 'done', enviado: 'hoje, 09:12',
+    trecho: 'Nota recusada: ausência do número do empenho.', fontes: ['outlook', 'erp', 'sharepoint'], draft: RESPOSTAS.f3.draft,
+    fluxo: [['Carlos', 'financeiro']] },
+  { id: 't7', area: 'eng', de: 'Equipe do Contrato 052', titulo: 'Pauta da reunião de obra', quando: '08/12', status: 'done', enviado: 'hoje, 08:05',
+    trecho: 'Reunião de obra hoje, 10h.', fontes: ['teams', 'project', 'outlook'],
+    draft: 'Pauta: 1) Frente 1 com 9 dias de atraso; 2) Medição 06 pedida pelo fiscal até 12/12; 3) entrega do tubo PEAD 600 mm.',
+    fluxo: [['Rafael', 'engenheiro']] },
+];

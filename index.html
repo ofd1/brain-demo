@@ -16,7 +16,7 @@
     <nav id="nav">
       <button type="button" class="it" data-v="chat"><span class="ic" data-i="chat"></span><span>Chat</span><span class="chev" data-i="chevd"></span></button>
       <div id="areas" class="sub open"></div>
-      <button type="button" class="it" data-v="skills"><span class="ic" data-i="bolt"></span><span>Skills</span><span class="badge" id="skBadge">3</span></button>
+      <button type="button" class="it" data-v="tarefas"><span class="ic" data-i="tasks"></span><span>Tarefas</span><span class="badge" id="tkBadge"></span></button>
       <button type="button" class="it" data-v="brain"><span class="ic" data-i="graph"></span><span>Brain</span></button>
       <button type="button" class="it" data-v="painel"><span class="ic" data-i="chart"></span><span>Painel</span></button>
     </nav>
@@ -46,23 +46,15 @@
       </form>
     </section>
 
-    <section class="view" id="v-skills">
+    <section class="view" id="v-tarefas">
       <div class="page">
-        <header class="phead"><h1>Skills</h1><p>Rotinas que cada gerente cria em uma frase. Só leem e avisam.</p></header>
-        <div class="skgrid">
-          <div>
-            <form class="newsk" id="newSk" autocomplete="off">
-              <span class="ic" data-i="plus"></span>
-              <input id="skIn" type="text" placeholder="Nova skill: descreva em uma frase">
-              <button type="submit" class="btn pri sm">Criar</button>
-            </form>
-            <div id="skBuild" class="skbuild"></div>
-            <div class="sklist" id="skList"></div>
+        <header class="phead"><h1>Tarefas</h1><p>Respostas sugeridas pela IA, esperando aprovação.</p></header>
+        <div class="tgrid" id="tGrid">
+          <div class="tlist">
+            <div class="ttabs" id="tTabs"></div>
+            <div id="tList"></div>
           </div>
-          <aside>
-            <div class="sect">Alertas de hoje</div>
-            <div id="alList" class="allist"></div>
-          </aside>
+          <div class="tdet" id="tDet"></div>
         </div>
       </div>
     </section>
@@ -80,7 +72,9 @@
 
     <section class="view" id="v-painel">
       <div class="page">
-        <header class="phead"><h1>Painel da diretoria</h1><p>Dezembro de 2026 · dia 8</p></header>
+        <header class="phead ph2"><div><h1>Painel da diretoria</h1><p>Dezembro de 2026 · dia 8</p></div>
+          <div class="ptabs" id="pTabs"><button type="button" data-t="uso" class="on">Uso e custo</button><button type="button" data-t="regras">Regras</button></div></header>
+        <div class="ptab on" id="pt-uso">
         <div class="kgrid">
           <div class="card k" id="kHoras"></div>
           <div class="card k" id="kPrazos"></div>
@@ -105,13 +99,24 @@
           <div class="ach">Por área<span>teto e modelo de cada uma</span></div>
           <div id="aRows"></div>
         </div>
+        </div>
+        <div class="ptab" id="pt-regras">
+          <p class="plead">Regras que cada gerente cria em uma frase. A IA só lê e avisa, nunca altera os sistemas.</p>
+          <form class="newsk" id="newSk" autocomplete="off">
+            <span class="ic" data-i="plus"></span>
+            <input id="skIn" type="text" placeholder="Nova regra: descreva em uma frase">
+            <button type="submit" class="btn pri sm">Criar</button>
+          </form>
+          <div id="skBuild" class="skbuild"></div>
+          <div class="sklist" id="skList"></div>
+        </div>
       </div>
     </section>
   </main>
 
   <nav id="tabbar">
     <button type="button" data-v="chat"><span data-i="chat"></span>Chat</button>
-    <button type="button" data-v="skills"><span data-i="bolt"></span>Skills</button>
+    <button type="button" data-v="tarefas"><span data-i="tasks"></span>Tarefas</button>
     <button type="button" data-v="brain"><span data-i="graph"></span>Brain</button>
     <button type="button" data-v="painel"><span data-i="chart"></span>Painel</button>
     <button type="button" class="tgear"><span data-i="gear"></span>Ajustes</button>

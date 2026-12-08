@@ -34,6 +34,9 @@ const ICONS = {
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z' + C(12, 12, 3),
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   plus: 'M12 5v14M5 12h14',
+  tasks: 'M9 11.5l2.5 2.5L17 8.5M20 12.5V20H4V4h11',
+  back: 'M15 6l-6 6 6 6',
+  pen: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
 };
 const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ''}"/></svg>`;
 const hydrate = (root = document) => $$('[data-i]', root).forEach(e => { if (!e.firstChild) e.innerHTML = icon(e.dataset.i); });
@@ -46,7 +49,9 @@ const tic = k => { const f = FONTES[k]; return f && f.logo ? `<img src="${f.logo
 
 /* ================= estado e tempo ================= */
 const resetCtl = () => { st.amod = {}; st.ateto = {}; for (const [a, A] of Object.entries(PAINEL.areas)) { st.amod[a] = 'equ'; st.ateto[a] = A.teto; } };
-const st = { view: 'chat', area: 'eng', busy: null, ff: false, prov: 'claude', step: -1, skills: SKILLS.map(s => ({ ...s })) };
+const st = { view: 'chat', area: 'eng', busy: null, ff: false, prov: 'claude', step: -1, skills: SKILLS.map(s => ({ ...s })), tasks: null, tsel: null, ttab: 'pend', ptab: 'uso' };
+const resetTasks = () => { st.tasks = TAREFAS.map(t => ({ status: 'pend', passo: t.status === 'done' ? t.fluxo.length : 0, ...t })); st.tsel = null; st.ttab = 'pend'; };
+resetTasks();
 resetCtl();
 const pend = new Set();
 function wait(ms) {
@@ -78,7 +83,7 @@ async function typeInput(inp, text) {
 }
 
 /* ================= navegação ================= */
-const VIEWS = ['chat', 'skills', 'brain', 'painel'];
+const VIEWS = ['chat', 'tarefas', 'brain', 'painel'];
 function show(view, area) {
   if (!VIEWS.includes(view)) view = 'chat';
   if (area && AREAS[area] && area !== st.area) setArea(area);
@@ -89,7 +94,8 @@ function show(view, area) {
   const h = view === 'chat' ? '#chat/' + st.area : '#' + view;
   if (!SELFTEST && location.hash !== h) history.replaceState(null, '', h);
   view === 'brain' ? brainStart() : brainStop();
-  if (view === 'painel') renderPainel();
+  if (view === 'painel') { renderPainel(); setPTab(st.ptab); }
+  if (view === 'tarefas') renderTasks();
   closePop();
 }
 function route() { const [v, a] = location.hash.replace(/^#/, '').split('/'); show(v || 'chat', a); }
@@ -177,7 +183,9 @@ function ask(area, id, qText, rowId) {
     }
     const acts = el(`<div class="acts fade"><button type="button" class="btn pri">${R.acao}</button>${R.fatos || R.draft ? '<button type="button" class="btn src-open">Abrir fontes</button>' : ''}<span class="note">${icon('eye')}A IA não envia nada sozinha</span></div>`);
     body.append(acts); scrollEnd();
+    if (R.tarefa) $('.btn.pri', acts).innerHTML = icon('tasks') + 'Revisar em Tarefas';
     $('.btn.pri', acts).onclick = e => {
+      if (R.tarefa) return openTask(R.tarefa);
       if (R.next) return ask(area, R.next);
       e.currentTarget.className = 'btn okd'; e.currentTarget.innerHTML = icon('check') + 'Pronto para você revisar';
     };
@@ -311,7 +319,7 @@ function animateChart(root) {
   requestAnimationFrame(() => requestAnimationFrame(go));
 }
 
-/* ================= skills ================= */
+/* ================= regras (aba do painel) ================= */
 function renderSkills(newFirst) {
   $('#skList').innerHTML = st.skills.map((s, i) => `<div class="sk${newFirst && i === 0 ? ' new' : ''}">
     <span class="tic">${tic(s.origem)}</span>
@@ -320,14 +328,82 @@ function renderSkills(newFirst) {
     <button type="button" class="tog${s.on ? ' on' : ''}" data-i2="${i}" aria-label="Ligar ou desligar"></button></div>`).join('');
   $$('#skList .tog').forEach(b => b.onclick = () => { const s = st.skills[+b.dataset.i2]; s.on = !s.on; b.classList.toggle('on', s.on); });
 }
-function renderAlerts() {
-  $('#alList').innerHTML = ALERTAS.map((a, i) => `<button type="button" class="al" data-k="${i}">
-    <span class="tic">${tic(a.fonte)}</span>
-    <div><b>${a.txt}</b><small>${AREAS[a.area].nome} · ${a.quando}<em>Perguntar à IA</em></small></div></button>`).join('');
-  $$('#alList .al').forEach(b => b.onclick = () => { const a = ALERTAS[+b.dataset.k]; ask(a.area, a.ans); });
-  $('#skBadge').textContent = ALERTAS.length;
+function setPTab(t) {
+  st.ptab = t;
+  $$('#pTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  $$('#v-painel .ptab').forEach(x => x.classList.toggle('on', x.id === 'pt-' + t));
 }
+
+/* ================= tarefas e aprovação ================= */
+const task = id => st.tasks.find(t => t.id === id);
+function renderTasks() {
+  const pend = st.tasks.filter(t => t.status === 'pend'), done = st.tasks.filter(t => t.status === 'done');
+  $('#tkBadge').textContent = pend.length; $('#tkBadge').hidden = !pend.length;
+  $('#tTabs').innerHTML = `<button type="button" data-t="pend" class="${st.ttab === 'pend' ? 'on' : ''}">Para aprovar <span>${pend.length}</span></button><button type="button" data-t="done" class="${st.ttab === 'done' ? 'on' : ''}">Enviadas <span>${done.length}</span></button>`;
+  $$('#tTabs button').forEach(b => b.onclick = () => { st.ttab = b.dataset.t; st.tsel = null; renderTasks(); });
+  const list = st.ttab === 'pend' ? pend : done;
+  $('#tList').innerHTML = list.length ? list.map(t => `<button type="button" class="tk${t.id === st.tsel ? ' on' : ''}" data-id="${t.id}">
+      <span class="tic">${tic('outlook')}</span>
+      <span class="tt"><b>${t.titulo}</b><span>${t.de} · ${AREAS[t.area].nome}</span></span>
+      ${t.status === 'done' ? `<span class="tkst ok">${icon('check')}${t.enviado}</span>` : `<span class="tkst${t.urg ? ' w' : ''}">${t.prazo.replace('responder ', '')}</span>`}</button>`).join('')
+    : `<div class="tempty">${icon('check')}Nada esperando aprovação.</div>`;
+  $$('#tList .tk').forEach(b => b.onclick = () => selectTask(b.dataset.id));
+  $('#tGrid').classList.toggle('sel', !!st.tsel);
+  renderTaskDet();
+}
+function selectTask(id) { const t = task(id); if (!t) return; st.tsel = id; st.ttab = t.status === 'done' ? 'done' : 'pend'; renderTasks(); }
+function openTask(id) { show('tarefas'); selectTask(id); }
+function flowHtml(t) {
+  const steps = [['IA', 'rascunho', true], ...t.fluxo.map(([n, p], i) => [n, p, i < t.passo]), ['Enviado', 'pelo Outlook da Conata', t.status === 'done']];
+  const cur = steps.findIndex(x => !x[2]);
+  return `<div class="flow2">${steps.map(([n, p, ok], i) => `<div class="fs${ok ? ' ok' : ''}${i === cur && t.status === 'pend' ? ' cur' : ''}"><i>${ok ? icon('check') : i + 1}</i><b>${n}</b><span>${p}</span></div>`).join('')}</div>`;
+}
+function renderTaskDet() {
+  const t = st.tsel && task(st.tsel), d = $('#tDet');
+  if (!t) { d.innerHTML = `<div class="tempty big">${icon('tasks')}<b>Escolha uma tarefa</b><span>A IA já deixou a resposta pronta. Você revisa e aprova.</span></div>`; return; }
+  const next = t.fluxo[t.passo];
+  d.innerHTML = `<button type="button" class="tback">${icon('back')}Tarefas</button>
+    <div class="tdh"><span class="tag">${AREAS[t.area].nome}</span><h2>${t.titulo}</h2>
+      <div class="tmeta">${logo('outlook')}<span>${t.de} · recebido ${t.quando}</span>${t.status === 'pend' ? `<b class="${t.urg ? 'w' : ''}">${t.prazo}</b>` : ''}</div></div>
+    <div class="orig">${esc(t.trecho)}</div>
+    <div class="sugg"><div class="sgl"><span class="av sm"><img src="assets/csym.png" alt=""></span>Resposta sugerida<span class="srcs">${t.fontes.map(logo).join('')}</span></div>
+      <p id="tDraft">${esc(t.draft)}</p></div>
+    ${flowHtml(t)}
+    <div class="acts" id="tActs">${t.status === 'pend'
+      ? `<button type="button" class="btn pri" id="tOk">${icon('check')}Aprovar como ${next[0]}</button><button type="button" class="btn" id="tEd">${icon('pen')}Editar</button><button type="button" class="btn ghost" id="tNo">Descartar</button><span class="note">${icon('eye')}Nada sai sem aprovação</span>`
+      : `<span class="note">${icon('check')}Enviado ${t.enviado}</span>`}</div>`;
+  $('.tback', d).onclick = () => { st.tsel = null; renderTasks(); };
+  if (t.status !== 'pend') return;
+  $('#tOk').onclick = () => approveTask(t.id);
+  $('#tEd').onclick = e => {
+    const p = $('#tDraft'), on = p.isContentEditable;
+    p.contentEditable = on ? 'false' : 'true'; p.classList.toggle('edit', !on);
+    e.currentTarget.innerHTML = on ? icon('pen') + 'Editar' : icon('check') + 'Concluir edição';
+    if (!on) p.focus(); else t.draft = p.textContent;
+  };
+  $('#tNo').onclick = () => { t.status = 'desc'; st.tsel = null; renderTasks(); toast('Tarefa descartada.'); };
+}
+function approveTask(id) {
+  const t = task(id);
+  if (!t || t.status !== 'pend') return Promise.resolve(false);
+  return lock(async () => {
+    const p = $('#tDraft'); if (p && p.isContentEditable) t.draft = p.textContent;
+    $$('#tActs .btn').forEach(b => { b.disabled = true; });
+    while (t.passo < t.fluxo.length) {
+      t.passo++; renderFlow(t);
+      if (t.passo < t.fluxo.length) { $('#tOk').innerHTML = `${icon('clock')}Aguardando ${t.fluxo[t.passo][0]}`; await wait(1300); }
+    }
+    await wait(450);
+    t.status = 'done'; t.enviado = 'agora'; renderFlow(t);
+    toast('Enviado pelo Outlook da Conata.');
+    await wait(900);
+    if (st.tsel === id) renderTasks();
+  });
+}
+function renderFlow(t) { const f = $('#tDet .flow2'); if (f && st.tsel === t.id) f.outerHTML = flowHtml(t); }
+
 function createSkill(text, typed) {
+  if (st.view === 'painel') setPTab('regras');
   return lock(async () => {
     const inp = $('#skIn');
     const t = (text || inp.value || '').trim() || NOVA_SKILL_EX;
@@ -600,11 +676,13 @@ const STEPS = [
   async () => { resetThread('cc'); show('chat', 'cc'); await ask('cc', 'c6'); },
   async () => { await clarifyThenPick('cc', 'c6', 1); },
   async () => { resetThread('lic'); show('chat', 'lic'); await ask('lic', 'l6'); },
-  async () => { st.skills = SKILLS.map(s => ({ ...s })); renderSkills(); show('skills'); await createSkill(NOVA_SKILL_EX, true); },
+  async () => { resetTasks(); openTask('t1'); },
+  async () => { if (!task('t1') || task('t1').status !== 'pend') { resetTasks(); } openTask('t1'); await wait(300); await approveTask('t1'); },
   async () => { show('brain'); BR.lockC = 'C052'; focusContract('C052'); },
-  async () => { BR.lockC = null; clearFocus(true); resetCtl(); show('painel'); await wait(500); await animTeto('eng', 1400); },
+  async () => { BR.lockC = null; clearFocus(true); resetCtl(); st.ptab = 'uso'; show('painel'); await wait(500); await animTeto('eng', 1400); },
   async () => { show('painel'); setAreaModel('eng', 'max'); },
   async () => { show('painel'); setModel('eco'); },
+  async () => { st.skills = SKILLS.map(s => ({ ...s })); renderSkills(); show('painel'); setPTab('regras'); await wait(400); await createSkill(NOVA_SKILL_EX, true); },
 ];
 let chain = Promise.resolve();
 const clampStep = i => Math.max(0, Math.min(STEPS.length - 1, i));
@@ -614,7 +692,7 @@ function enqueue(fn) {
   return chain;
 }
 function stepTo(i) { return enqueue(async () => { st.step = clampStep(i); await STEPS[st.step](); }); }
-function stepBy(d) { return enqueue(async () => { if (d < 0 && st.step <= 0) return; st.step = clampStep(st.step + d); await STEPS[st.step](); }); }
+function stepBy(d) { return enqueue(async () => { if ((d < 0 && st.step <= 0) || (d > 0 && st.step >= STEPS.length - 1)) return; st.step = clampStep(st.step + d); await STEPS[st.step](); }); }
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#pop').hidden) return closePop(); st.step = -1; settle(); return; }
   const tag = document.activeElement && document.activeElement.tagName;
@@ -643,7 +721,8 @@ function init() {
   $('#gear').onclick = togglePop; $('.tgear').onclick = togglePop; $('#scrim').onclick = closePop;
   $('#composer').onsubmit = e => { e.preventDefault(); const v = $('#q').value; $('#q').value = ''; freeAsk(v); };
   $('#newSk').onsubmit = e => { e.preventDefault(); createSkill($('#skIn').value); };
-  renderSkills(); renderAlerts();
+  renderSkills(); renderTasks();
+  $$('#pTabs button').forEach(b => b.onclick = () => setPTab(b.dataset.t));
   setArea('eng');
   addEventListener('hashchange', route);
   addEventListener('resize', () => { if (st.view === 'brain' && BR.mode !== (narrow() ? 'm' : 'd')) { brainStop(); brainStart(); } });
@@ -678,7 +757,18 @@ async function selftest() {
     show('chat', 'eng'); await freeAsk('qual a margem do resultado do mês?');
     ok(/Custo e controle/.test(thread('eng').lastElementChild.textContent), 'pergunta de outra área não foi recusada');
     await freeAsk('blablabla xyzw'); ok(/experimente/.test(thread('eng').lastElementChild.textContent), 'fallback ausente');
-    show('skills'); const n0 = st.skills.length; await createSkill(); ok(st.skills.length === n0 + 1 && $$('#skList .sk').length === n0 + 1, 'nova skill não entrou');
+    show('painel'); const n0 = st.skills.length; await createSkill(); ok(st.skills.length === n0 + 1 && $$('#skList .sk').length === n0 + 1 && st.ptab === 'regras', 'nova regra não entrou');
+    setPTab('uso');
+    resetTasks(); show('tarefas'); const np = st.tasks.filter(t => t.status === 'pend').length;
+    ok(+$('#tkBadge').textContent === np, 'contador de tarefas errado');
+    selectTask('t1'); ok(/Aprovar como Rafael/.test($('#tDet').textContent), 'botão de aprovação sem o primeiro aprovador');
+    const a1 = approveTask('t1'), a2 = await approveTask('t1'); await a1;
+    ok(a2 === false && task('t1').status === 'done' && task('t1').passo === 2, 'fluxo de aprovação não terminou');
+    ok(+$('#tkBadge').textContent === np - 1, 'contador não baixou após aprovar');
+    selectTask('t5'); $('#tNo').click(); ok(task('t5').status === 'desc' && +$('#tkBadge').textContent === np - 2, 'descartar não funcionou');
+    show('chat', 'eng'); resetThread('eng'); await ask('eng', 'e1'); $('#threads [data-a="eng"] .btn.pri').click();
+    ok(st.view === 'tarefas' && st.tsel === 't1', 'botão do chat não abriu a tarefa');
+    resetTasks();
     show('brain'); ok($$('#brainSvg .hub').length === 6, 'brain sem 6 fontes'); focusContract('C052'); ok($$('#brainSvg .x.on').length > 0, 'foco de contrato sem ligações'); clearFocus(true);
     show('painel'); for (const a in st.ateto) st.ateto[a] = PAINEL.tetoMin; setModel('max');
     ok(!bad($('#v-painel').textContent), 'painel com NaN'); ok($('#gStatus').classList.contains('w'), 'teto mínimo sem alerta');
