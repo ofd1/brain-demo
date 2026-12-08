@@ -45,7 +45,9 @@ const logo = k => {
 const tic = k => { const f = FONTES[k]; return f && f.logo ? `<img src="${f.logo}" alt="">` : icon(f ? f.icon : k); };
 
 /* ================= estado e tempo ================= */
-const st = { view: 'chat', area: 'eng', busy: null, ff: false, model: 'equ', prov: 'claude', teto: PAINEL.tetoInicial, step: -1, skills: SKILLS.map(s => ({ ...s })) };
+const resetCtl = () => { st.amod = {}; st.ateto = {}; for (const [a, A] of Object.entries(PAINEL.areas)) { st.amod[a] = 'equ'; st.ateto[a] = A.teto; } };
+const st = { view: 'chat', area: 'eng', busy: null, ff: false, prov: 'claude', step: -1, skills: SKILLS.map(s => ({ ...s })) };
+resetCtl();
 const pend = new Set();
 function wait(ms) {
   if (st.ff || SELFTEST) return Promise.resolve();
@@ -149,8 +151,11 @@ function ask(area, id, qText, rowId) {
   return lock(async () => {
     const body = aiShell(thread(area), qText || R.q);
     await runTrail(body, R.trail);
-    body.insertAdjacentHTML('beforeend', `<div class="ahead fade">${R.head}</div>`); scrollEnd();
-    await wait(280);
+    const tx = el('<p class="atxt"></p>'); body.append(tx); scrollEnd();
+    await typeRich(tx, R.txt);
+    await wait(300);
+    if (R.agenda) { body.append(agendaEl(R.agenda)); scrollEnd(); await wait(500); }
+    if (R.inbox) { body.append(inboxEl(R.inbox)); scrollEnd(); await wait(500); }
     if (R.chart) { const c = chart(R.chart); body.append(c); animateChart(c); scrollEnd(); await wait(550); }
     if (R.fatos) {
       body.insertAdjacentHTML('beforeend', `<div class="facts fade">` + R.fatos.map(([k, l, t]) => `<div class="fact">${logo(k)}<b>${l}</b><span>${t}</span></div>`).join('') + `</div>`);
@@ -164,6 +169,12 @@ function ask(area, id, qText, rowId) {
       const d = el(`<div class="draft fade"><div class="dl">Rascunho da resposta</div><p></p></div>`);
       body.append(d); scrollEnd(); await type($('p', d), R.draft);
     }
+    if (R.opcoes) {
+      const o = el(`<div class="opts fade">${R.opcoes.map(([l], i) => `<button type="button" class="opt" data-o="${i}">${icon('arrow')}<span>${l}</span></button>`).join('')}</div>`);
+      body.append(o); scrollEnd();
+      $$('.opt', o).forEach(b => b.onclick = () => pickOpt(area, o, +b.dataset.o, R));
+      return;
+    }
     const acts = el(`<div class="acts fade"><button type="button" class="btn pri">${R.acao}</button>${R.fatos || R.draft ? '<button type="button" class="btn src-open">Abrir fontes</button>' : ''}<span class="note">${icon('eye')}A IA não envia nada sozinha</span></div>`);
     body.append(acts); scrollEnd();
     $('.btn.pri', acts).onclick = e => {
@@ -175,12 +186,47 @@ function ask(area, id, qText, rowId) {
   });
 }
 
-function owner(id) { return Object.keys(AREAS).find(a => AREAS[a].perguntas.includes(id) || AREAS[a].hoje.some(h => h.ans === id)); }
+function pickOpt(area, o, i, R) {
+  if (st.busy || o.classList.contains('done')) return Promise.resolve(false);
+  o.classList.add('done'); $$('.opt', o)[i].classList.add('on');
+  const [l, id] = R.opcoes[i];
+  return ask(area, id, l);
+}
+async function typeRich(node, html) {
+  await type(node, html.replace(/<[^>]+>/g, ''));
+  node.innerHTML = html;
+}
+function areaIds(a) {
+  const ids = new Set([...AREAS[a].perguntas, ...AREAS[a].hoje.map(h => h.ans)]);
+  for (const id of [...ids]) {
+    const R = RESPOSTAS[id];
+    if (R.opcoes) R.opcoes.forEach(([, x]) => ids.add(x));
+    if (R.next) ids.add(R.next);
+  }
+  return ids;
+}
+function owner(id) { return Object.keys(AREAS).find(a => areaIds(a).has(id)); }
+
+/* espelhos: agenda da semana e caixa de entrada */
+function agendaEl(a) {
+  const ev = AGENDAS[a];
+  const tp = { reuniao: 'Teams', local: 'Obra', prazo: 'Prazo', sug: 'Sugerido pela IA' };
+  return el(`<div class="agenda fade"><div class="agh"><img src="assets/outlook.svg" alt="">Agenda · 07 a 11 de dezembro<span>${ev.filter(e => e[3] !== 'sug').length} compromissos · 1 sugestão</span></div>
+    <div class="agg">${SEMANA.map((d, i) => `<div class="agd${i === HOJE_IDX ? ' hj' : ''}"><div class="dh">${d.split(' ')[0]}<b>${d.split(' ')[1]}</b></div><div class="evs">` +
+      ev.filter(e => e[0] === i).map(([, h, t, k]) => `<div class="ev ${k}"><div class="t">${k === 'reuniao' ? '<img src="assets/teams.svg" alt="">' : ''}${h} · ${tp[k]}</div><b>${t}</b></div>`).join('') + `</div></div>`).join('')}</div></div>`);
+}
+function inboxEl(a) {
+  const m = INBOX[a], nr = m.filter(x => x[4] === 'resp').length;
+  const ini = s => s.split(/[\s·]+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  return el(`<div class="inbox fade"><div class="agh"><img src="assets/outlook.svg" alt="">Caixa de entrada · esta semana<span><em class="cr">${nr} pedem resposta</em> · ${m.length - nr} informativos</span></div>` +
+    m.map(([de, as, pv, hr, tp, nota]) => `<div class="im ${tp}"><span class="avt">${ini(de)}</span><div class="mt"><b>${de}<small>${hr}</small></b><div>${as}</div><span>${pv}</span></div><span class="flag ${tp}">${nota}</span></div>`).join('') + `</div>`);
+}
+
 function match(t) {
   const words = norm(t).split(/\s+/).filter(w => w.length > 3);
   let best = null, bs = 0;
   for (const [id, R] of Object.entries(RESPOSTAS)) {
-    const qn = norm(R.q + ' ' + R.head);
+    const qn = norm(R.q + ' ' + R.txt);
     let s = words.filter(w => qn.includes(w)).length;
     if (owner(id) === st.area) s += 0.5;
     if (s > bs) { bs = s; best = id; }
@@ -424,11 +470,17 @@ function brainStart() {
 function brainStop() { clearInterval(BR.timer); BR.timer = null; }
 
 /* ================= painel ================= */
+const r10 = n => Math.round(n / 10) * 10;
+function custoArea(a) {
+  const A = PAINEL.areas[a], proj = r10(PAINEL.custoBase * A.share * PAINEL.modelos[st.amod[a]].mult);
+  return { proj, teto: st.ateto[a], pct: proj / st.ateto[a] };
+}
 function custo() {
-  const M = PAINEL.modelos[st.model];
-  const proj = Math.round(PAINEL.custoBase * M.mult / 10) * 10;
-  const ate = Math.round(proj * PAINEL.diaMes / PAINEL.diasMes / 10) * 10;
-  return { M, proj, ate, pct: proj / st.teto };
+  let proj = 0, teto = 0;
+  for (const a of Object.keys(PAINEL.areas)) { const c = custoArea(a); proj += c.proj; teto += c.teto; }
+  const ate = r10(proj * PAINEL.diaMes / PAINEL.diasMes);
+  const mods = new Set(Object.values(st.amod));
+  return { proj, teto, ate, pct: proj / teto, M: mods.size === 1 ? PAINEL.modelos[[...mods][0]] : null };
 }
 function renderPainel() {
   const P = PAINEL, w = P.horasSemanas, mx = Math.max(...w), mn = Math.min(...w);
@@ -446,56 +498,76 @@ function renderPainel() {
     P.usoArea.map(([a, v]) => `<div class="hb"><span>${AREAS[a].nome}</span><div class="tr"><div class="fl" data-w="${v / 45 * 100}"></div></div><span class="v">${v}%</span></div>`).join('') + `</div>`;
   const ring = $('#ringFg'), go = () => { ring.style.strokeDashoffset = circ * (1 - pr); animateChart($('#kUso')); };
   SELFTEST ? go() : requestAnimationFrame(() => requestAnimationFrame(go));
-  $('#modSeg').innerHTML = Object.entries(P.modelos).map(([k, m]) => `<button type="button" data-m="${k}" class="${st.model === k ? 'on' : ''}"><b>${m.nome}</b><span>${m.sub}</span></button>`).join('');
+  $('#modSeg').innerHTML = Object.entries(P.modelos).map(([k, m]) => `<button type="button" data-m="${k}"><b>${m.nome}</b><span>${m.sub}</span></button>`).join('');
   $$('#modSeg button').forEach(b => b.onclick = () => setModel(b.dataset.m));
-  const t = $('#teto'); t.min = P.tetoMin; t.max = P.tetoMax; t.step = P.tetoPasso; t.value = st.teto;
-  t.oninput = () => { st.teto = +t.value; updateGasto(); };
+  const ab = { eco: 'Econ.', equ: 'Equil.', max: 'Máx.' };
+  $('#aRows').innerHTML = Object.entries(P.areas).map(([a, A]) => `<div class="arow2" data-a="${a}">
+    <div class="an">${icon(AREAS[a].icon)}<div><b>${AREAS[a].nome}</b><span>${A.pessoas} pessoas</span></div></div>
+    <div class="au"><div class="aut"><b class="ap"></b><span>de <i class="at"></i> no mês</span></div><div class="abar"><i></i><em></em></div></div>
+    <div class="ate"><small>Teto</small><input type="range" min="${P.tetoMin}" max="${P.tetoMax}" step="${P.tetoPasso}" aria-label="Teto ${AREAS[a].nome}"></div>
+    <div class="amod"><small>Modelo</small><div class="mseg">${Object.keys(P.modelos).map(k => `<button type="button" data-m="${k}">${ab[k]}</button>`).join('')}</div></div></div>`).join('');
+  $$('#aRows .arow2').forEach(r => {
+    const a = r.dataset.a, t = $('input', r);
+    t.oninput = () => { st.ateto[a] = +t.value; updateGasto(); };
+    $$('.mseg button', r).forEach(b => b.onclick = () => setAreaModel(a, b.dataset.m));
+  });
   updateGasto();
 }
-function setModel(k) { if (!PAINEL.modelos[k]) return; st.model = k; $$('#modSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === k)); updateGasto(); }
+function setModel(k) { if (!PAINEL.modelos[k]) return; for (const a in st.amod) st.amod[a] = k; updateGasto(); }
+function setAreaModel(a, k) { if (!PAINEL.modelos[k] || !st.amod[a]) return; st.amod[a] = k; updateGasto(); }
 function updateGasto() {
-  const { proj, ate, pct } = custo(), P = PAINEL;
-  const t = $('#teto'); t.value = st.teto;
-  t.style.setProperty('--p', ((st.teto - P.tetoMin) / (P.tetoMax - P.tetoMin) * 100) + '%');
-  $('#tetoV').textContent = brl(st.teto);
+  const { proj, ate, pct, teto, M } = custo(), P = PAINEL;
+  const mk = M && Object.keys(P.modelos).find(k => P.modelos[k] === M);
+  $$('#modSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === mk));
+  let worst = null;
+  $$('#aRows .arow2').forEach(r => {
+    const a = r.dataset.a, c = custoArea(a), t = $('input', r);
+    t.value = st.ateto[a];
+    t.style.setProperty('--p', ((st.ateto[a] - P.tetoMin) / (P.tetoMax - P.tetoMin) * 100) + '%');
+    $('.ap', r).textContent = brl(c.proj); $('.at', r).textContent = brl(c.teto);
+    const bar = $('.abar i', r); bar.style.width = Math.min(c.pct, 1) * 100 + '%'; bar.classList.toggle('w', c.pct >= .8);
+    r.classList.toggle('over', c.pct > 1);
+    $$('.mseg button', r).forEach(b => b.classList.toggle('on', b.dataset.m === st.amod[a]));
+    if (!worst || c.pct > worst.pct) worst = { a, pct: c.pct };
+  });
+  $('#tetoTot').textContent = brl(teto);
   const r = 96, cx = 120, cy = 120, len = Math.PI * r, f = Math.min(pct, 1);
-  const warn = pct >= .8;
+  const warn = pct >= .8 || (worst && worst.pct >= .8);
   const a80 = Math.PI * (1 - .8), tx = cx + Math.cos(a80) * r, ty = cy - Math.sin(a80) * r;
   const g = $('#gauge');
   if (!g.firstChild) {
     g.innerHTML = `<path d="M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="#eef1f7" stroke-width="16"/>
       <path id="gFg" d="M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="#1f3c88" stroke-width="16" stroke-dasharray="${len}" stroke-dashoffset="${len}" style="transition:stroke-dashoffset .6s cubic-bezier(.2,.7,.2,1),stroke .3s"/>
       <line x1="${(cx + Math.cos(a80) * (r - 12)).toFixed(1)}" y1="${(cy - Math.sin(a80) * (r - 12)).toFixed(1)}" x2="${(cx + Math.cos(a80) * (r + 12)).toFixed(1)}" y2="${(cy - Math.sin(a80) * (r + 12)).toFixed(1)}" stroke="#0b1324" stroke-width="2"/>
-      <text x="${(tx + 16).toFixed(1)}" y="${(ty - 10).toFixed(1)}" style="font:600 10.5px var(--font);fill:#566074">80%</text>
-`;
+      <text x="${(tx + 16).toFixed(1)}" y="${(ty - 10).toFixed(1)}" style="font:600 10.5px var(--font);fill:#566074">80%</text>`;
   }
   const fg = $('#gFg');
-  const setG = () => { fg.style.strokeDashoffset = len * (1 - f); fg.setAttribute('stroke', warn ? '#c2410c' : '#1f3c88'); };
+  const setG = () => { fg.style.strokeDashoffset = len * (1 - f); fg.setAttribute('stroke', pct >= .8 ? '#c2410c' : '#1f3c88'); };
   SELFTEST ? setG() : requestAnimationFrame(setG);
   $('#gProj').textContent = brl(proj);
   $('#gSub').textContent = `projetado no mês · ${brl(ate)} até hoje`;
-  const s = $('#gStatus'), p100 = Math.round(pct * 100);
-  s.classList.toggle('w', warn);
-  s.innerHTML = pct > 1
-    ? `${icon('alert')}<span>Passaria do teto. Ao chegar nele, a IA muda sozinha para o Econômico.</span>`
-    : warn ? `${icon('alert')}<span>${p100}% do teto. A diretoria recebe aviso aos 80%.</span>`
-      : `${icon('check')}<span>Dentro do teto · ${p100}% projetado</span>`;
+  const s = $('#gStatus'), wn = worst && AREAS[worst.a].nome;
+  s.classList.toggle('w', !!warn);
+  s.innerHTML = worst && worst.pct > 1
+    ? `${icon('alert')}<span>${wn} passaria do teto. Ao chegar nele, a IA da área muda sozinha para o Econômico.</span>`
+    : warn ? `${icon('alert')}<span>${wn} em ${Math.round(worst.pct * 100)}% do teto. A diretoria recebe aviso aos 80%.</span>`
+      : `${icon('check')}<span>Todas as áreas dentro do teto · ${Math.round(pct * 100)}% do total</span>`;
   if (!$('#pop').hidden) renderPop();
 }
-async function animTeto(target) {
-  const P = PAINEL, dir = target > st.teto ? 1 : -1;
-  while (st.teto !== target) { st.teto += dir * P.tetoPasso; updateGasto(); await wait(170); if (st.ff) { st.teto = target; updateGasto(); break; } }
+async function animTeto(a, target) {
+  const P = PAINEL, dir = target > st.ateto[a] ? 1 : -1;
+  while (st.ateto[a] !== target) { st.ateto[a] += dir * P.tetoPasso; updateGasto(); await wait(90); if (st.ff) { st.ateto[a] = target; updateGasto(); break; } }
 }
 
 /* ================= configurações (⚙) ================= */
 function renderPop() {
-  const { M, ate } = custo();
+  const { M, ate, teto } = custo();
   const tok = ate / 240;
   $('#pop').innerHTML = `<h4>Modelo de IA</h4>
     <div class="mods">${['claude', 'chatgpt', 'gemini'].map(p => `<button type="button" data-p="${p}" class="${st.prov === p ? 'on' : ''}" aria-label="${p}"><img src="assets/${p}.svg" alt=""></button>`).join('')}</div>
-    <div class="tier">Nível <b>${M.nome}</b> para todos · trocável sem refazer a base</div>
+    <div class="tier">${M ? `Nível <b>${M.nome}</b> para todos` : 'Nível <b>definido por área</b>'} · trocável sem refazer a base</div>
     <h4>Gasto do mês</h4>
-    <div class="spend"><div class="sl"><span>${dec(tok)} mi tokens · <b>${brl(ate)}</b></span><span>teto ${brl(st.teto)}</span></div><div class="bar"><i style="width:${Math.min(ate / st.teto * 100, 100)}%"></i></div></div>
+    <div class="spend"><div class="sl"><span>${dec(tok)} mi tokens · <b>${brl(ate)}</b></span><span>teto ${brl(teto)}</span></div><div class="bar"><i style="width:${Math.min(ate / teto * 100, 100)}%"></i></div></div>
     <h4>Segurança</h4>
     <div class="row"><span class="ri">${icon('eye')}</span><div><b>Somente leitura</b><span>Nunca altera os sistemas</span></div></div>
     <div class="row"><span class="ri">${icon('shield')}</span><div><b>Retenção zero</b><span>Fornecedores não guardam nem treinam</span></div></div>
@@ -514,28 +586,41 @@ function toast(msg) {
 }
 
 /* ================= modo roteiro (→ ← Esc) ================= */
+async function clarifyThenPick(area, ask1, optIdx) {
+  let o = $$('.opts:not(.done)', thread(area)).pop();
+  if (!o) { resetThread(area); show('chat', area); st.ff = true; await ask(area, ask1); st.ff = false; o = $$('.opts:not(.done)', thread(area)).pop(); }
+  show('chat', area);
+  await wait(400);
+  return pickOpt(area, o, optIdx, RESPOSTAS[ask1]);
+}
 const STEPS = [
   async () => { resetThread('eng'); show('chat', 'eng'); setArea('eng'); },
   async () => { resetThread('eng'); setArea('eng'); show('chat', 'eng'); await ask('eng', 'e1', null, 'e-of'); },
-  async () => { resetThread('cc'); show('chat', 'cc'); await ask('cc', 'c1'); },
+  async () => { show('chat', 'eng'); await ask('eng', 'e6'); },
+  async () => { resetThread('cc'); show('chat', 'cc'); await ask('cc', 'c6'); },
+  async () => { await clarifyThenPick('cc', 'c6', 1); },
+  async () => { resetThread('lic'); show('chat', 'lic'); await ask('lic', 'l6'); },
   async () => { st.skills = SKILLS.map(s => ({ ...s })); renderSkills(); show('skills'); await createSkill(NOVA_SKILL_EX, true); },
   async () => { show('brain'); BR.lockC = 'C052'; focusContract('C052'); },
-  async () => { BR.lockC = null; clearFocus(true); st.model = 'equ'; st.teto = PAINEL.tetoInicial; show('painel'); await wait(500); await animTeto(3000); },
-  async () => { show('painel'); setModel('max'); },
+  async () => { BR.lockC = null; clearFocus(true); resetCtl(); show('painel'); await wait(500); await animTeto('eng', 1400); },
+  async () => { show('painel'); setAreaModel('eng', 'max'); },
   async () => { show('painel'); setModel('eco'); },
 ];
-async function stepTo(i) {
-  i = Math.max(0, Math.min(STEPS.length - 1, i));
-  await settle();
-  st.step = i;
-  await STEPS[i]();
+let chain = Promise.resolve();
+const clampStep = i => Math.max(0, Math.min(STEPS.length - 1, i));
+function enqueue(fn) {
+  fastForward();
+  chain = chain.then(async () => { await settle(); await fn(); }).catch(e => { st.lastErr = e; console.error(e); });
+  return chain;
 }
+function stepTo(i) { return enqueue(async () => { st.step = clampStep(i); await STEPS[st.step](); }); }
+function stepBy(d) { return enqueue(async () => { if (d < 0 && st.step <= 0) return; st.step = clampStep(st.step + d); await STEPS[st.step](); }); }
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#pop').hidden) return closePop(); st.step = -1; settle(); return; }
   const tag = document.activeElement && document.activeElement.tagName;
   if (tag === 'INPUT' && document.activeElement.type === 'text') return;
-  if (['ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); stepTo(st.step + 1); }
-  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); if (st.step > 0) stepTo(st.step - 1); }
+  if (['ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); stepBy(1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); stepBy(-1); }
 });
 
 /* ================= início ================= */
@@ -583,19 +668,29 @@ async function selftest() {
     resetThread('eng');
     const p1 = ask('eng', 'e1'); const r2 = await ask('eng', 'e1'); await p1;
     ok(r2 === false && $$('#threads [data-a="eng"] .msg.ai').length === 1, 'clique duplo duplicou resposta');
-    for (const [k, A] of Object.entries(AREAS)) for (const id of new Set([...A.perguntas, ...A.hoje.map(h => h.ans)])) await ask(k, id);
+    for (const k of Object.keys(AREAS)) for (const id of areaIds(k)) await ask(k, id);
+    ok($$('#threads .agenda').length >= 2 && $$('#threads .inbox').length >= 2, 'espelho de agenda/e-mail ausente');
+    for (const k of Object.keys(AREAS)) { const c = AREAS[k].perguntas.find(id => RESPOSTAS[id].opcoes); ok(c, 'área sem pergunta de volta: ' + k);
+      resetThread(k); await ask(k, c); const o = $$('.opts', thread(k)).pop(); ok(o, 'opções não apareceram: ' + k);
+      await pickOpt(k, o, 0, RESPOSTAS[c]); ok(o.classList.contains('done') && $$('.msg.ai', thread(k)).length === 2, 'opção não respondeu: ' + k);
+      const again = await pickOpt(k, o, 1, RESPOSTAS[c]); ok(again === false, 'opção respondeu duas vezes: ' + k); }
     ok(!bad($('#threads').textContent), 'resposta com undefined/NaN');
     show('chat', 'eng'); await freeAsk('qual a margem do resultado do mês?');
     ok(/Custo e controle/.test(thread('eng').lastElementChild.textContent), 'pergunta de outra área não foi recusada');
     await freeAsk('blablabla xyzw'); ok(/experimente/.test(thread('eng').lastElementChild.textContent), 'fallback ausente');
     show('skills'); const n0 = st.skills.length; await createSkill(); ok(st.skills.length === n0 + 1 && $$('#skList .sk').length === n0 + 1, 'nova skill não entrou');
     show('brain'); ok($$('#brainSvg .hub').length === 6, 'brain sem 6 fontes'); focusContract('C052'); ok($$('#brainSvg .x.on').length > 0, 'foco de contrato sem ligações'); clearFocus(true);
-    show('painel'); st.teto = PAINEL.tetoMin; setModel('max');
+    show('painel'); for (const a in st.ateto) st.ateto[a] = PAINEL.tetoMin; setModel('max');
     ok(!bad($('#v-painel').textContent), 'painel com NaN'); ok($('#gStatus').classList.contains('w'), 'teto mínimo sem alerta');
-    setModel('equ'); st.teto = PAINEL.tetoInicial; updateGasto();
+    ok($$('#aRows .arow2.over').length === 4, 'áreas acima do teto não marcadas');
+    resetCtl(); setAreaModel('lic', 'max'); ok(st.amod.eng === 'equ' && st.amod.lic === 'max' && !$('#modSeg .on'), 'modelo por área vazou para as outras');
+    openPop(); ok(/definido por área/.test($('#pop').textContent), 'popover não mostra modelo por área'); closePop();
+    resetCtl(); updateGasto();
     openPop(); ok(!bad($('#pop').textContent), 'popover com NaN'); closePop();
-    for (let i = 0; i < 12; i++) await stepTo(st.step + 1);
+    st.step = -1; for (let i = 0; i < 14; i++) stepBy(1); await chain;
     ok(st.step === STEPS.length - 1, 'roteiro não chegou ao fim');
+    ok($$('.opts.done', thread('cc')).length === 1 && /manutenção do preço/.test(thread('cc').textContent), 'roteiro rápido pulou a escolha da opção');
+    ok(!st.lastErr, 'erro no roteiro: ' + (st.lastErr && st.lastErr.message));
     for (let i = 0; i < 3; i++) await stepTo(st.step - 1);
     for (const v of VIEWS) {
       show(v); await new Promise(r => requestAnimationFrame(r));
