@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#081734">
+<title>IA da Conata</title>
+<link rel="icon" href="assets/csym.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><img src="assets/conata.png" alt="Conata Engenharia"></div>
+    <nav id="nav">
+      <button type="button" class="it" data-v="chat"><span class="ic" data-i="chat"></span><span>Chat</span><span class="chev" data-i="chevd"></span></button>
+      <div id="areas" class="sub open"></div>
+      <button type="button" class="it" data-v="skills"><span class="ic" data-i="bolt"></span><span>Skills</span><span class="badge" id="skBadge">3</span></button>
+      <button type="button" class="it" data-v="brain"><span class="ic" data-i="graph"></span><span>Brain</span></button>
+      <button type="button" class="it" data-v="painel"><span class="ic" data-i="chart"></span><span>Painel</span></button>
+    </nav>
+    <div class="sfoot">
+      <button type="button" id="gear" class="gear" aria-label="Configurações"><span data-i="gear"></span></button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section class="view" id="v-chat">
+      <div id="areaTabs" class="areatabs"></div>
+      <div id="chatScroll" class="cscroll">
+        <div class="cwrap">
+          <header class="hello">
+            <div class="eyebrow"><span id="helloArea"></span><span class="dot"></span><span id="helloDate"></span></div>
+            <h1 id="helloName"></h1>
+            <div class="conn" id="conn"></div>
+          </header>
+          <section class="today" id="today"></section>
+          <div class="chips" id="chips"></div>
+          <div id="threads"></div>
+        </div>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <input id="q" type="text" placeholder="Pergunte à IA">
+        <button type="submit" class="send" aria-label="Enviar"><span data-i="arrow"></span></button>
+      </form>
+    </section>
+
+    <section class="view" id="v-skills">
+      <div class="page">
+        <header class="phead"><h1>Skills</h1><p>Rotinas que cada gerente cria em uma frase. Só leem e avisam.</p></header>
+        <div class="skgrid">
+          <div>
+            <form class="newsk" id="newSk" autocomplete="off">
+              <span class="ic" data-i="plus"></span>
+              <input id="skIn" type="text" placeholder="Nova skill: descreva em uma frase">
+              <button type="submit" class="btn pri sm">Criar</button>
+            </form>
+            <div id="skBuild" class="skbuild"></div>
+            <div class="sklist" id="skList"></div>
+          </div>
+          <aside>
+            <div class="sect">Alertas de hoje</div>
+            <div id="alList" class="allist"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="view dark" id="v-brain">
+      <div class="bstats">
+        <div><b id="bDocs">18.440</b><span>documentos</span></div>
+        <div><b>6</b><span>fontes</span></div>
+        <div><b class="live"><i></i>agora</b><span>última leitura</span></div>
+      </div>
+      <svg id="brainSvg" class="bsvg" viewBox="-560 -360 1120 720" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="bfeed" id="bFeed"></div>
+      <div class="blegend" id="bLegend"></div>
+    </section>
+
+    <section class="view" id="v-painel">
+      <div class="page">
+        <header class="phead"><h1>Painel da diretoria</h1><p>Dezembro de 2026 · dia 8</p></header>
+        <div class="kgrid">
+          <div class="card k" id="kHoras"></div>
+          <div class="card k" id="kPrazos"></div>
+          <div class="card k" id="kUso"></div>
+        </div>
+        <div class="card gasto">
+          <div class="gl">
+            <div class="ct">Gasto com IA no mês</div>
+            <svg id="gauge" viewBox="0 0 240 140"></svg>
+            <div class="gnum"><b id="gProj"></b><span id="gSub"></span></div>
+          </div>
+          <div class="gr">
+            <div class="ctl">
+              <div class="ctlh"><span>Teto mensal</span><b id="tetoV"></b></div>
+              <input type="range" id="teto">
+              <div class="scale"><span>R$ 1.500</span><span>R$ 6.500</span></div>
+            </div>
+            <div class="ctl">
+              <div class="ctlh"><span>Modelo para todos</span></div>
+              <div class="seg" id="modSeg"></div>
+            </div>
+            <div class="gstatus" id="gStatus"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="tabbar">
+    <button type="button" data-v="chat"><span data-i="chat"></span>Chat</button>
+    <button type="button" data-v="skills"><span data-i="bolt"></span>Skills</button>
+    <button type="button" data-v="brain"><span data-i="graph"></span>Brain</button>
+    <button type="button" data-v="painel"><span data-i="chart"></span>Painel</button>
+    <button type="button" class="tgear"><span data-i="gear"></span>Ajustes</button>
+  </nav>
+
+  <div id="pop" class="pop" hidden></div>
+  <div id="scrim" class="scrim" hidden></div>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
